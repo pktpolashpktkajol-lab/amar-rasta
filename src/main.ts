@@ -133,6 +133,34 @@ if(serverUrl){
  });
 }
 let sendTimer=0;
+
+const miniCanvas=document.querySelector<HTMLCanvasElement>('#minimap')!;
+const miniCtx=miniCanvas.getContext('2d')!;
+function drawMinimap(){
+ const w=miniCanvas.width,h=miniCanvas.height,scale=w/500;
+ miniCtx.clearRect(0,0,w,h);miniCtx.fillStyle='#263c35';miniCtx.fillRect(0,0,w,h);
+ miniCtx.strokeStyle='#899184';miniCtx.lineWidth=8;miniCtx.beginPath();
+ miniCtx.moveTo(w/2,0);miniCtx.lineTo(w/2,h);miniCtx.moveTo(0,h/2);miniCtx.lineTo(w,h/2);miniCtx.stroke();
+ miniCtx.strokeStyle='#d6d3b3';miniCtx.lineWidth=1.5;miniCtx.setLineDash([7,7]);miniCtx.beginPath();
+ miniCtx.moveTo(w/2,0);miniCtx.lineTo(w/2,h);miniCtx.moveTo(0,h/2);miniCtx.lineTo(w,h/2);miniCtx.stroke();miniCtx.setLineDash([]);
+ miniCtx.save();miniCtx.translate(w/2+cng.position.x*scale,h/2+cng.position.z*scale);miniCtx.rotate(-heading);
+ miniCtx.fillStyle='#4cf29a';miniCtx.strokeStyle='#eafff3';miniCtx.lineWidth=2;miniCtx.beginPath();
+ miniCtx.moveTo(0,-10);miniCtx.lineTo(7,8);miniCtx.lineTo(0,5);miniCtx.lineTo(-7,8);miniCtx.closePath();miniCtx.fill();miniCtx.stroke();miniCtx.restore();
+ for(const item of remotePlayers.values()){miniCtx.fillStyle='#ffca62';miniCtx.beginPath();miniCtx.arc(w/2+item.target.x*scale,h/2+item.target.z*scale,4,0,Math.PI*2);miniCtx.fill();}
+ document.querySelector('#map-coords')!.textContent='X '+Math.round(cng.position.x)+'m · Z '+Math.round(cng.position.z)+'m';
+}
+let audioCtx:AudioContext|null=null;
+function playHorn(){
+ const AudioCtor=window.AudioContext||(window as any).webkitAudioContext;if(!AudioCtor)return;
+ audioCtx??=new AudioCtor();if(audioCtx.state==='suspended')void audioCtx.resume();
+ const now=audioCtx.currentTime,osc=audioCtx.createOscillator(),gain=audioCtx.createGain();
+ osc.type='sawtooth';osc.frequency.setValueAtTime(390,now);osc.frequency.setValueAtTime(470,now+.12);
+ gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.16,now+.025);gain.gain.setValueAtTime(.16,now+.22);gain.gain.exponentialRampToValueAtTime(.0001,now+.42);
+ osc.connect(gain);gain.connect(audioCtx.destination);osc.start(now);osc.stop(now+.44);
+}
+document.querySelector('#horn')!.addEventListener('pointerdown',playHorn);
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='h'&&!e.repeat)playHorn();});
+
 function animate(){
  requestAnimationFrame(animate); const dt=Math.min(clock.getDelta(),.04);
  const f=keys.has('w')||keys.has('arrowup'), r=keys.has('s')||keys.has('arrowdown'), l=keys.has('a')||keys.has('arrowleft'), rt=keys.has('d')||keys.has('arrowright');
@@ -148,6 +176,8 @@ function animate(){
  const offset=new THREE.Vector3(-Math.sin(heading)*8,5.2,Math.cos(heading)*8);
  camera.position.lerp(target.clone().add(offset),1-Math.pow(.001,dt));camera.lookAt(target);
  if(socket?.connected){sendTimer+=dt;if(sendTimer>.05){sendTimer=0;socket.emit('player-update',{x:cng.position.x,z:cng.position.z,rotation:heading});}}
+ for(const item of remotePlayers.values()){item.mesh.position.lerp(item.target,Math.min(1,dt*12));item.mesh.rotation.y=THREE.MathUtils.lerp(item.mesh.rotation.y,item.rotation,Math.min(1,dt*12));}
+ drawMinimap();
  renderer.render(scene,camera);
 }
 animate();
