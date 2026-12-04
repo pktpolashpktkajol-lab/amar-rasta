@@ -15,7 +15,7 @@ root.innerHTML = `
     <div class="steer-pad"><button data-key="a" aria-label="Steer left">◀</button><button data-key="d" aria-label="Steer right">▶</button></div>
     <div class="pedal-pad"><button data-key="w" class="accelerate">▲<small>GO</small></button><button data-key="s">▼<small>REV</small></button><button data-key=" " class="brake">BRAKE</button></div>
   </div>
-  <div class="room-pill"><span id="room-count">1</span>/10 PLAYERS</div>
+  <div class="room-pill"><span id="room-count">1</span>/10 PLAYERS</div>\n  <div class="minimap-wrap"><div class="minimap-title">MAP · LIVE</div><canvas id="minimap" width="220" height="220"></canvas><div class="minimap-coords" id="map-coords">23.699325, 90.494060</div></div>\n  <button class="horn-button" id="horn" aria-label="Horn">HORN</button>
 `;
 
 const scene = new THREE.Scene();
@@ -118,7 +118,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach(btn=>{
 });
 const speedEl=document.querySelector<HTMLElement>('#speed')!;
 const clock=new THREE.Clock(); let speed=0, heading=0;
-const remotePlayers=new Map<string,THREE.Mesh>();
+const remotePlayers=new Map<string,{mesh:THREE.Mesh,target:THREE.Vector3,rotation:number}>();
 let socket:Socket|null=null;
 const serverUrl=(import.meta as any).env.VITE_SERVER_URL as string|undefined;
 if(serverUrl){
@@ -126,10 +126,10 @@ if(serverUrl){
  socket.on('connect',()=>{document.querySelector('#net-status')!.textContent='ONLINE ROOM';socket!.emit('join-room','bangladesh-free-drive');});
  socket.on('disconnect',()=>{document.querySelector('#net-status')!.textContent='FREE DRIVE';});
  socket.on('room-state',(players:Array<{id:string,x:number,z:number,rotation:number}>)=>{
-  document.querySelector('#room-count')!.textContent=String(Math.min(10,players.length+1));
+  document.querySelector('#room-count')!.textContent=String(Math.min(10,players.length));
   const ids=new Set(players.map(p=>p.id));
-  for(const [id,mesh] of remotePlayers) if(!ids.has(id)){scene.remove(mesh);remotePlayers.delete(id);}
-  for(const p of players){if(p.id===socket!.id)continue;let mesh=remotePlayers.get(p.id);if(!mesh){mesh=new THREE.Mesh(new THREE.BoxGeometry(1.8,1.5,2.6),green);mesh.castShadow=true;scene.add(mesh);remotePlayers.set(p.id,mesh);}mesh.position.set(p.x,.9,p.z);mesh.rotation.y=p.rotation;}
+  for(const [id,item] of remotePlayers) if(!ids.has(id)){scene.remove(item.mesh);remotePlayers.delete(id);}
+  for(const p of players){if(p.id===socket!.id)continue;let item=remotePlayers.get(p.id);if(!item){const mesh=new THREE.Mesh(new THREE.BoxGeometry(1.8,1.5,2.6),green);mesh.castShadow=true;scene.add(mesh);item={mesh,target:new THREE.Vector3(p.x,.9,p.z),rotation:p.rotation};remotePlayers.set(p.id,item);}item.target.set(p.x,.9,p.z);item.rotation=p.rotation;}
  });
 }
 let sendTimer=0;
