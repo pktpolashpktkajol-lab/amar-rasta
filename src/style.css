@@ -6,3 +6,11 @@
 .touch-controls{display:none;position:fixed;z-index:4;left:0;right:0;bottom:18px;padding:0 18px;justify-content:space-between;align-items:end;pointer-events:none}.touch-controls button{pointer-events:auto;border:1px solid #ffffff66;background:#102522c9;color:white;border-radius:16px;min-width:58px;height:58px;font-size:23px;touch-action:none;backdrop-filter:blur(8px);box-shadow:0 4px 16px #0004}.steer-pad,.pedal-pad{display:flex;gap:9px;align-items:end}.pedal-pad button{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px}.pedal-pad small{font-size:10px;letter-spacing:1px}.pedal-pad .accelerate{background:#087d48dd}.pedal-pad .brake{font-size:12px;min-width:54px;background:#8b332ddd}
 @media(max-width:700px){.hud{padding:12px 14px}.brand-mark{width:37px;height:37px}.brand b{font-size:18px}.brand small{font-size:9px}.top-right{font-size:11px}.top-right small{display:none}.help{top:78px;left:12px;padding:9px 11px;font-size:11px;gap:4px}.help b{font-size:10px}.mobile-hint{display:block!important;color:#72e6a0!important}.speed{right:13px;bottom:105px;width:78px;height:78px}.speed strong{font-size:30px}.speed small{font-size:9px}.bottom-note{left:12px;bottom:9px;font-size:9px}.room-pill{top:62px;right:12px;font-size:10px}.touch-controls{display:flex}}
 @media(pointer:coarse){.touch-controls{display:flex}}
+
+.minimap-wrap{position:fixed;z-index:6;right:18px;top:18px;width:168px;padding:7px;border:1px solid #ffffff65;border-radius:13px;background:#071716d9;box-shadow:0 8px 24px #0005;pointer-events:none}
+.minimap-title{font-size:10px;letter-spacing:1.5px;color:#8df0b5;padding:1px 4px 5px}
+#minimap{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:8px;border:1px solid #b8d0bd66}
+.minimap-coords{padding:5px 3px 1px;color:#d7e8dd;font-size:9px;letter-spacing:.4px;text-align:center}
+.horn-button{position:fixed;z-index:6;right:202px;bottom:35px;width:64px;height:46px;border-radius:12px;border:1px solid #ffffff66;background:#142b26dc;color:#fff;font:700 12px 'Barlow Condensed',sans-serif;letter-spacing:1px;touch-action:manipulation}
+.horn-button:active{background:#0a9d5b}
+@media(max-width:700px){.minimap-wrap{top:12px;right:10px;width:118px;padding:5px}.minimap-title{font-size:8px;padding-bottom:3px}.minimap-coords{font-size:7px}.horn-button{right:104px;bottom:112px;width:55px;height:42px}}
