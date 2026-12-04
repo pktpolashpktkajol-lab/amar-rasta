@@ -145,7 +145,6 @@ function drawMinimap(){
  for(const item of remotePlayers.values()){miniCtx.fillStyle='#ffca62';miniCtx.beginPath();miniCtx.arc(w/2+item.target.x*scale,h/2+item.target.z*scale,4,0,Math.PI*2);miniCtx.fill();}
  document.querySelector('#map-coords')!.textContent='X '+Math.round(cng.position.x)+'m · Z '+Math.round(cng.position.z)+'m';
 }
-let audioCtx:AudioContext|null=null;
 function addTraffic(x:number,z:number,dir:number){
  const g=new THREE.Group();g.position.set(x,.12,z);scene.add(g);
  const body=new THREE.Mesh(new THREE.BoxGeometry(1.8,.72,3.4),mat(0x9c3e2f));body.position.y=.7;g.add(body);
