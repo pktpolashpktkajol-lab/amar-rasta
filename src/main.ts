@@ -109,6 +109,9 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach(btn=>{
 const speedEl=document.querySelector<HTMLElement>('#speed')!;
 const clock=new THREE.Clock(); let speed=0, heading=0;
 const remotePlayers=new Map<string,{mesh:THREE.Mesh,target:THREE.Vector3,rotation:number}>();
+const traffic:Array<{mesh:THREE.Group,dir:number,speed:number}> = [];
+const walkers:Array<{mesh:THREE.Group,phase:number,x:number,z:number}> = [];
+let audioCtx:AudioContext|null=null,engineOsc:OscillatorNode|null=null,engineGain:GainNode|null=null;
 let socket:Socket|null=null;
 const serverUrl=(import.meta as any).env.VITE_SERVER_URL as string|undefined;
 if(serverUrl){
@@ -140,9 +143,27 @@ function drawMinimap(){
  document.querySelector('#map-coords')!.textContent='X '+Math.round(cng.position.x)+'m · Z '+Math.round(cng.position.z)+'m';
 }
 let audioCtx:AudioContext|null=null;
+function addTraffic(x:number,z:number,dir:number){
+ const g=new THREE.Group();g.position.set(x,.12,z);scene.add(g);
+ const body=new THREE.Mesh(new THREE.BoxGeometry(1.8,.72,3.4),mat(0x9c3e2f));body.position.y=.7;g.add(body);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.5,.7,1.5),mat(0x8eb8bd,.25));cabin.position.set(0,1.35,-.2);g.add(cabin);traffic.push({mesh:g,dir,speed:4+Math.random()*3});
+}
+function addWalker(x:number,z:number){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.2,.62,3,7),mat(0x315d92));body.position.y=1;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8),mat(0xb98768));head.position.y=1.5;g.add(head);walkers.push({mesh:g,phase:Math.random()*6,x,z});
+}
+function startEngine(){
+ const Ctx=window.AudioContext||(window as any).webkitAudioContext;if(!Ctx)return;
+ audioCtx??=new Ctx();if(audioCtx.state==='suspended')void audioCtx.resume();if(engineOsc)return;
+ engineOsc=audioCtx.createOscillator();engineGain=audioCtx.createGain();const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=360;
+ engineOsc.type='sawtooth';engineOsc.frequency.value=65;engineGain.gain.value=.0001;engineOsc.connect(filter);filter.connect(engineGain);engineGain.connect(audioCtx.destination);engineOsc.start();
+}
+function updateEngine(){if(!audioCtx||!engineOsc||!engineGain)return;const throttle=keys.has('w')||keys.has('arrowup');engineOsc.frequency.setTargetAtTime(58+Math.abs(speed)*4,audioCtx.currentTime,.1);engineGain.gain.setTargetAtTime(throttle ? 0.035 : 0.009,audioCtx.currentTime,.15);}
+
 function playHorn(){
  const AudioCtor=window.AudioContext||(window as any).webkitAudioContext;if(!AudioCtor)return;
- audioCtx??=new AudioCtor();if(audioCtx.state==='suspended')void audioCtx.resume();
+ audioCtx??=new AudioCtor();if(audioCtx.state==='suspended')void audioCtx.resume();startEngine();
  const now=audioCtx.currentTime,osc=audioCtx.createOscillator(),gain=audioCtx.createGain();
  osc.type='sawtooth';osc.frequency.setValueAtTime(390,now);osc.frequency.setValueAtTime(470,now+.12);
  gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.16,now+.025);gain.gain.setValueAtTime(.16,now+.22);gain.gain.exponentialRampToValueAtTime(.0001,now+.42);
@@ -154,11 +175,16 @@ addEventListener('keydown',e=>{if(e.key.toLowerCase()==='h'&&!e.repeat)playHorn(
 function animate(){
  requestAnimationFrame(animate); const dt=Math.min(clock.getDelta(),.04);
  const f=keys.has('w')||keys.has('arrowup'), r=keys.has('s')||keys.has('arrowdown'), l=keys.has('a')||keys.has('arrowleft'), rt=keys.has('d')||keys.has('arrowright');
- if(f)speed=Math.min(speed+12*dt,27);else if(r)speed=Math.max(speed-16*dt,-7);else speed*=Math.pow(.982,dt*60);
+ if(f)speed=Math.min(speed+8.5*dt,23);else if(r)speed=Math.max(speed-12*dt,-6);else speed*=Math.pow(.992,dt*60);
  if(keys.has(' '))speed*=Math.pow(.72,dt*60);
  if(Math.abs(speed)>.2){const steer=(l?1:0)-(rt?1:0);heading+=steer*Math.sign(speed)*1.55*dt*Math.min(1,Math.abs(speed)/4);}
- cng.rotation.y=heading; cng.position.x-=Math.sin(heading)*speed*dt;cng.position.z-=Math.cos(heading)*speed*dt;
- cng.position.x=THREE.MathUtils.clamp(cng.position.x,-238,238);cng.position.z=THREE.MathUtils.clamp(cng.position.z,-238,238);
+ cng.rotation.y=heading;
+ const oldX=cng.position.x,oldZ=cng.position.z;cng.position.x-=Math.sin(heading)*speed*dt;cng.position.z-=Math.cos(heading)*speed*dt;
+ cng.position.x=THREE.MathUtils.clamp(cng.position.x,-248,248);cng.position.z=THREE.MathUtils.clamp(cng.position.z,-248,248);
+ for(const b of buildingBounds){if(cng.position.x>b.minX-1.1&&cng.position.x<b.maxX+1.1&&cng.position.z>b.minZ-1.5&&cng.position.z<b.maxZ+1.5){cng.position.set(oldX,0,oldZ);speed=0;break;}}
+ for(const car of traffic){car.mesh.position.x+=car.dir*car.speed*dt;if(Math.abs(car.mesh.position.x)>235)car.dir*=-1;if(Math.abs(cng.position.x-car.mesh.position.x)<1.8&&Math.abs(cng.position.z-car.mesh.position.z)<2.7){cng.position.set(oldX,0,oldZ);speed=0;}}
+ for(const p of walkers){p.phase+=dt*.7;p.mesh.position.x=p.x+Math.sin(p.phase)*.8;p.mesh.position.z=p.z+Math.cos(p.phase)*.8;if(Math.hypot(cng.position.x-p.mesh.position.x,cng.position.z-p.mesh.position.z)<1.25){cng.position.set(oldX,0,oldZ);speed=0;}}
+ updateEngine();
  wheels[0].rotation.y=heading*.25;wheels[1].rotation.y=heading*.25;
  wheels.forEach(w=>{w.children[0].rotation.x-=speed*dt*1.8;w.children[1].rotation.x-=speed*dt*1.8;});
  speedEl.textContent=String(Math.round(Math.abs(speed)*3.6));
@@ -170,5 +196,7 @@ function animate(){
  drawMinimap();
  renderer.render(scene,camera);
 }
+for(let i=0;i<6;i++)addTraffic(-190+i*70,-10,i%2?1:-1);
+for(let i=0;i<8;i++)addWalker(i%2?13:-13,-190+i*50);
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
