@@ -15,7 +15,7 @@ root.innerHTML = `
     <div class="steer-pad"><button data-key="a" aria-label="Steer left">◀</button><button data-key="d" aria-label="Steer right">▶</button></div>
     <div class="pedal-pad"><button data-key="w" class="accelerate">▲<small>GO</small></button><button data-key="s">▼<small>REV</small></button><button data-key=" " class="brake">BRAKE</button></div>
   </div>
-  <div class="room-pill"><span id="room-count">1</span>/10 PLAYERS</div>\n  <div class="minimap-wrap"><div class="minimap-title">MAP · LIVE</div><canvas id="minimap" width="220" height="220"></canvas><div class="minimap-coords" id="map-coords">23.699325, 90.494060</div></div>\n  <button class="horn-button" id="horn" aria-label="Horn">HORN</button>
+  <div class="room-pill"><span id="room-count">1</span>/10 PLAYERS</div>\n  <div class="minimap-wrap"><div class="minimap-title">MAP · LIVE</div><canvas id="minimap" width="160" height="160"></canvas><div class="minimap-coords" id="map-coords">23.699325, 90.494060</div></div>\n  <button class="horn-button" id="horn" aria-label="Horn">HORN</button>
 `;
 
 const scene = new THREE.Scene();
@@ -44,33 +44,23 @@ ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
 function box(parent:THREE.Object3D,w:number,h:number,d:number,color:number,x:number,y:number,z:number, material?:THREE.Material) {
  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material||mat(color)); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m;
 }
-// Asphalt and lane markings.
-box(scene,19,.14,490,0x414747,0,.07,0); box(scene,490,.14,19,0x414747,0,.08,0);
-for(let n=-230;n<=230;n+=18){ box(scene,.16,.025,6,0xf0e6b5,0,.15,n); box(scene,6,.025,.16,0xf0e6b5,n,.16,0); }
-for(const side of [-1,1]) for(let n=-220;n<=220;n+=18){
- box(scene,.35,.2,7,0xd6d0b8,side*10,.12,n);
- box(scene,7,.2,.35,0xd6d0b8,n,.13,side*10);
+// OpenStreetMap geometry for the selected 500m Bangladesh play area.
+const MAP_CENTER={lat:23.699325,lon:90.494060};
+const LAT_M=111320,LON_M=111320*Math.cos(MAP_CENTER.lat*Math.PI/180);
+const geoToWorld=(lat:number,lon:number)=>({x:(lon-MAP_CENTER.lon)*LON_M,z:-(lat-MAP_CENTER.lat)*LAT_M});
+const buildingBounds:Array<{minX:number,maxX:number,minZ:number,maxZ:number}>=[];
+async function loadOSM(){
+ const half=250,s=MAP_CENTER.lat-half/LAT_M,n=MAP_CENTER.lat+half/LAT_M,w=MAP_CENTER.lon-half/LON_M,e=MAP_CENTER.lon+half/LON_M;
+ const q='[out:json][timeout:35];(way["highway"]('+s+','+w+','+n+','+e+');way["building"]('+s+','+w+','+n+','+e+'););out geom;';
+ let data:any=null;for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q)});if(r.ok){data=await r.json();break;}}catch(err){console.warn(err);}}
+ if(!data)throw new Error('OSM unavailable');let roads=0,buildings=0;
+ for(const el of data.elements||[]){if(!el.geometry)continue;const pts=el.geometry as Array<{lat:number,lon:number}>;const xy=pts.map(p=>geoToWorld(p.lat,p.lon));
+ if(el.tags?.highway){const widths:Record<string,number>={primary:10,secondary:8,tertiary:7,residential:5.5,service:3.5};const width=widths[el.tags.highway]||4;for(let i=1;i<xy.length;i++){const p=xy[i-1],t=xy[i],dx=t.x-p.x,dz=t.z-p.z,len=Math.hypot(dx,dz);if(len<.5)continue;const road=new THREE.Mesh(new THREE.PlaneGeometry(width,len),mat(0x3e4544,.96));road.rotation.x=-Math.PI/2;road.rotation.z=-Math.atan2(dx,dz);road.position.set((p.x+t.x)/2,.11,(p.z+t.z)/2);scene.add(road);road.receiveShadow=true;}roads++;
+ }else if(el.tags?.building&&xy.length>=4){const shape=new THREE.Shape();shape.moveTo(xy[0].x,-xy[0].z);for(let i=1;i<xy.length;i++)shape.lineTo(xy[i].x,-xy[i].z);shape.closePath();const levels=Number.parseInt(String(el.tags['building:levels']||'2'),10)||2;const h=Math.min(42,Math.max(4,Number.parseFloat(String(el.tags.height||''))||levels*3));const geom=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false});geom.rotateX(-Math.PI/2);const building=new THREE.Mesh(geom,mat(0xc5b69d));building.castShadow=true;scene.add(building);const xs=xy.map(p=>p.x),zs=xy.map(p=>p.z);buildingBounds.push({minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)});buildings++;}}
+ const label=document.querySelector('#map-status');if(label)label.textContent='OSM · '+roads+' ROADS · '+buildings+' BUILDINGS';if(!roads)throw new Error('No mapped roads');
 }
-// Procedural neighbourhood blocks, shop fronts, windows and trees.
-const buildingPalette=[0xc6b394,0xb6c1b5,0xd2c6ad,0x9daea9,0xc9a98b,0xb8b2a1];
-for(let x=-215;x<=215;x+=38) for(let z=-215;z<=215;z+=38){
- if(Math.abs(x)<28||Math.abs(z)<28) continue;
- const w=13+(Math.abs(x*z)%8), h=9+(Math.abs(x*3+z)%19), d=13+(Math.abs(x+z*2)%9);
- const b=new THREE.Group(); b.position.set(x,0,z); scene.add(b);
- box(b,w,h,d,buildingPalette[Math.abs(x+z)%buildingPalette.length],0,h/2,0);
- box(b,w+.35,.35,d+.35,0x77766b,0,h+.12,0);
- const windowMat=mat(0x8db6b5,.28,.1);
- for(let yy=2.4;yy<h-1;yy+=3.2) for(let xx=-w/2+2;xx<w/2-1;xx+=3.2){
-   box(b,1.25,1.55,.07,0x8db6b5,xx,yy,d/2+.045,windowMat);
- }
- if(Math.abs(x)%3===0) box(b,w*.7,1.2,.35,0x8d4d36,0,1.25,d/2+.2);
-}
-// Small roadside trees.
-for(let n=-200;n<=200;n+=34) for(const s of [-1,1]){
- const tx=s*15, tz=n; const tree=new THREE.Group(); tree.position.set(tx,0,tz); scene.add(tree);
- const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.32,2.2,7),mat(0x72533b)); trunk.position.y=1.1; tree.add(trunk);
- const crown=new THREE.Mesh(new THREE.SphereGeometry(1.65,9,7),mat(0x477a49)); crown.position.y=3; crown.castShadow=true; tree.add(crown);
-}
+const mapStatus=document.createElement('div');mapStatus.id='map-status';mapStatus.className='map-credit';mapStatus.textContent='Loading OpenStreetMap…';document.body.appendChild(mapStatus);
+loadOSM().catch(err=>{console.warn(err);mapStatus.textContent='OSM map data unavailable';});
 // Detailed green Bangladesh-style CNG auto-rickshaw.
 const cng=new THREE.Group(); scene.add(cng);
 const green=mat(0x078b48,.48), greenLight=mat(0x16ad5c,.48), black=mat(0x141b1b,.72), rubber=mat(0x111515), chrome=mat(0xb7c3bd,.3,.72);
