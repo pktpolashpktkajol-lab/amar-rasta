@@ -22,10 +22,11 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa9c8c3);
 scene.fog = new THREE.Fog(0xa9c8c3, 105, 390);
 const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, .1, 800);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+const isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.15 : 1.6));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !isMobile;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -49,13 +50,14 @@ const MAP_CENTER={lat:23.699325,lon:90.494060};
 const LAT_M=111320,LON_M=111320*Math.cos(MAP_CENTER.lat*Math.PI/180);
 const geoToWorld=(lat:number,lon:number)=>({x:(lon-MAP_CENTER.lon)*LON_M,z:-(lat-MAP_CENTER.lat)*LAT_M});
 const buildingBounds:Array<{minX:number,maxX:number,minZ:number,maxZ:number}>=[];
+const osmRoads:Array<Array<{x:number,z:number}>>=[];
 async function loadOSM(){
  const half=250,s=MAP_CENTER.lat-half/LAT_M,n=MAP_CENTER.lat+half/LAT_M,w=MAP_CENTER.lon-half/LON_M,e=MAP_CENTER.lon+half/LON_M;
  const q='[out:json][timeout:35];(way["highway"]('+s+','+w+','+n+','+e+');way["building"]('+s+','+w+','+n+','+e+'););out geom;';
  let data:any=null;for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q)});if(r.ok){data=await r.json();break;}}catch(err){console.warn(err);}}
  if(!data)throw new Error('OSM unavailable');let roads=0,buildings=0;
  for(const el of data.elements||[]){if(!el.geometry)continue;const pts=el.geometry as Array<{lat:number,lon:number}>;const xy=pts.map(p=>geoToWorld(p.lat,p.lon));
- if(el.tags?.highway){const widths:Record<string,number>={primary:10,secondary:8,tertiary:7,residential:5.5,service:3.5};const width=widths[el.tags.highway]||4;for(let i=1;i<xy.length;i++){const p=xy[i-1],t=xy[i],dx=t.x-p.x,dz=t.z-p.z,len=Math.hypot(dx,dz);if(len<.5)continue;const road=new THREE.Mesh(new THREE.PlaneGeometry(width,len),mat(0x3e4544,.96));road.rotation.x=-Math.PI/2;road.rotation.z=-Math.atan2(dx,dz);road.position.set((p.x+t.x)/2,.11,(p.z+t.z)/2);scene.add(road);road.receiveShadow=true;}roads++;
+ if(el.tags?.highway){osmRoads.push(xy);const widths:Record<string,number>={primary:10,secondary:8,tertiary:7,residential:5.5,service:3.5};const width=widths[el.tags.highway]||4;for(let i=1;i<xy.length;i++){const p=xy[i-1],t=xy[i],dx=t.x-p.x,dz=t.z-p.z,len=Math.hypot(dx,dz);if(len<.5)continue;const road=new THREE.Mesh(new THREE.PlaneGeometry(width,len),mat(0x3e4544,.96));road.rotation.x=-Math.PI/2;road.rotation.z=-Math.atan2(dx,dz);road.position.set((p.x+t.x)/2,.11,(p.z+t.z)/2);scene.add(road);road.receiveShadow=true;}roads++;
  }else if(el.tags?.building&&xy.length>=4){const shape=new THREE.Shape();shape.moveTo(xy[0].x,-xy[0].z);for(let i=1;i<xy.length;i++)shape.lineTo(xy[i].x,-xy[i].z);shape.closePath();const levels=Number.parseInt(String(el.tags['building:levels']||'2'),10)||2;const h=Math.min(42,Math.max(4,Number.parseFloat(String(el.tags.height||''))||levels*3));const geom=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false});geom.rotateX(-Math.PI/2);const building=new THREE.Mesh(geom,mat(0xc5b69d));building.castShadow=true;scene.add(building);const xs=xy.map(p=>p.x),zs=xy.map(p=>p.z);buildingBounds.push({minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)});buildings++;}}
  const label=document.querySelector('#map-status');if(label)label.textContent='OSM · '+roads+' ROADS · '+buildings+' BUILDINGS';if(!roads)throw new Error('No mapped roads');
 }
@@ -132,6 +134,7 @@ const miniCtx=miniCanvas.getContext('2d')!;
 function drawMinimap(){
  const w=miniCanvas.width,h=miniCanvas.height,scale=w/500;
  miniCtx.clearRect(0,0,w,h);miniCtx.fillStyle='#263c35';miniCtx.fillRect(0,0,w,h);
+ for(const path of osmRoads){if(path.length<2)continue;miniCtx.strokeStyle='#a7aaa0';miniCtx.lineWidth=2;miniCtx.beginPath();path.forEach((p,i)=>{const x=w/2+p.x*scale,y=h/2+p.z*scale;if(i===0)miniCtx.moveTo(x,y);else miniCtx.lineTo(x,y);});miniCtx.stroke();}
  miniCtx.strokeStyle='#899184';miniCtx.lineWidth=8;miniCtx.beginPath();
  miniCtx.moveTo(w/2,0);miniCtx.lineTo(w/2,h);miniCtx.moveTo(0,h/2);miniCtx.lineTo(w,h/2);miniCtx.stroke();
  miniCtx.strokeStyle='#d6d3b3';miniCtx.lineWidth=1.5;miniCtx.setLineDash([7,7]);miniCtx.beginPath();
