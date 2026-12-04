@@ -113,7 +113,7 @@ const clock=new THREE.Clock(); let speed=0, heading=0;
 const remotePlayers=new Map<string,{mesh:THREE.Mesh,target:THREE.Vector3,rotation:number}>();
 const traffic:Array<{mesh:THREE.Group,dir:number,speed:number}> = [];
 const walkers:Array<{mesh:THREE.Group,phase:number,x:number,z:number}> = [];
-let audioCtx:AudioContext|null=null,engineOsc:OscillatorNode|null=null,engineGain:GainNode|null=null;
+let audioCtx:AudioContext|null=null,engineOsc:OscillatorNode|null=null,engineGain:GainNode|null=null,ambientSource:AudioBufferSourceNode|null=null;
 let socket:Socket|null=null;
 const serverUrl=(import.meta as any).env.VITE_SERVER_URL as string|undefined;
 if(serverUrl){
@@ -161,6 +161,8 @@ function startEngine(){
  audioCtx??=new Ctx();if(audioCtx.state==='suspended')void audioCtx.resume();if(engineOsc)return;
  engineOsc=audioCtx.createOscillator();engineGain=audioCtx.createGain();const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=360;
  engineOsc.type='sawtooth';engineOsc.frequency.value=65;engineGain.gain.value=.0001;engineOsc.connect(filter);filter.connect(engineGain);engineGain.connect(audioCtx.destination);engineOsc.start();
+ const buffer=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate);const samples=buffer.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*.16;
+ ambientSource=audioCtx.createBufferSource();ambientSource.buffer=buffer;ambientSource.loop=true;const ambientFilter=audioCtx.createBiquadFilter();ambientFilter.type='lowpass';ambientFilter.frequency.value=520;const ambientGain=audioCtx.createGain();ambientGain.gain.value=.012;ambientSource.connect(ambientFilter);ambientFilter.connect(ambientGain);ambientGain.connect(audioCtx.destination);ambientSource.start();
 }
 function updateEngine(){if(!audioCtx||!engineOsc||!engineGain)return;const throttle=keys.has('w')||keys.has('arrowup');engineOsc.frequency.setTargetAtTime(58+Math.abs(speed)*4,audioCtx.currentTime,.1);engineGain.gain.setTargetAtTime(throttle ? 0.035 : 0.009,audioCtx.currentTime,.15);}
 
@@ -188,7 +190,7 @@ function animate(){
  for(const car of traffic){car.mesh.position.x+=car.dir*car.speed*dt;if(Math.abs(car.mesh.position.x)>235)car.dir*=-1;if(Math.abs(cng.position.x-car.mesh.position.x)<1.8&&Math.abs(cng.position.z-car.mesh.position.z)<2.7){cng.position.set(oldX,0,oldZ);speed=0;}}
  for(const p of walkers){p.phase+=dt*.7;p.mesh.position.x=p.x+Math.sin(p.phase)*.8;p.mesh.position.z=p.z+Math.cos(p.phase)*.8;if(Math.hypot(cng.position.x-p.mesh.position.x,cng.position.z-p.mesh.position.z)<1.25){cng.position.set(oldX,0,oldZ);speed=0;}}
  updateEngine();
- wheels[0].rotation.y=heading*.25;wheels[1].rotation.y=heading*.25;
+ const steering=(l?1:0)-(rt?1:0);wheels[0].rotation.y=steering*.38;wheels[1].rotation.y=steering*.38;
  wheels.forEach(w=>{w.children[0].rotation.x-=speed*dt*1.8;w.children[1].rotation.x-=speed*dt*1.8;});
  speedEl.textContent=String(Math.round(Math.abs(speed)*3.6));
  const target=new THREE.Vector3(cng.position.x,3.6,cng.position.z);
