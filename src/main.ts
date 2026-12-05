@@ -115,7 +115,7 @@ const traffic:Array<{mesh:THREE.Group,dir:number,speed:number}> = [];
 const walkers:Array<{mesh:THREE.Group,phase:number,x:number,z:number}> = [];
 let audioCtx:AudioContext|null=null,engineOsc:OscillatorNode|null=null,engineGain:GainNode|null=null,ambientSource:AudioBufferSourceNode|null=null;
 let socket:Socket|null=null;
-const serverUrl=(import.meta as any).env.VITE_SERVER_URL as string|undefined;
+const serverUrl=((import.meta as any).env.VITE_SERVER_URL as string|undefined)||'https://amar-rasta.onrender.com';
 if(serverUrl){
  socket=io(serverUrl,{transports:['websocket','polling']});
  socket.on('connect',()=>{document.querySelector('#net-status')!.textContent='ONLINE ROOM';socket!.emit('join-room','bangladesh-free-drive');});
