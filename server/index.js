@@ -3,9 +3,17 @@ import { Server } from 'socket.io';
 
 const PORT = Number(process.env.PORT || 3001);
 const allowedOrigins = (process.env.CLIENT_ORIGIN || 'https://amar-rasta.netlify.app').split(',').map(s => s.trim());
+const rooms = new Map();
+
 const httpServer = createServer((req,res)=>{
-  if(req.url==='/health'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({ok:true,service:'amar-rasta-realtime',rooms:rooms.size}));return;}
-  res.writeHead(200,{'content-type':'text/plain'});res.end('AMAR RASTA realtime server');
+  const pathname = new URL(req.url || '/', 'http://localhost').pathname;
+  if(pathname === '/health'){
+    res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
+    res.end(JSON.stringify({ok:true,service:'amar-rasta-realtime',rooms:rooms.size}));
+    return;
+  }
+  res.writeHead(200,{'content-type':'text/plain'});
+  res.end('AMAR RASTA realtime server');
 });
 const io = new Server(httpServer,{
   cors:{origin:allowedOrigins,methods:['GET','POST']},
@@ -14,7 +22,6 @@ const io = new Server(httpServer,{
   pingTimeout:20000,
   connectionStateRecovery:{maxDisconnectionDuration:120000,skipMiddlewares:true}
 });
-const rooms = new Map();
 const MAX_PLAYERS=10, UPDATE_INTERVAL=50, WORLD_LIMIT=248;
 io.on('connection',socket=>{
   let roomName=null,lastUpdate=0;
@@ -37,7 +44,6 @@ io.on('connection',socket=>{
     const room=rooms.get(roomName);if(!room||!room.has(socket.id))return;
     const prev=room.get(socket.id);
     const distance=Math.hypot(x-prev.x,z-prev.z);
-    // Reject impossible teleports between 50ms updates (generous 35 m/s plus jitter).
     if(distance>3.5)return;
     room.set(socket.id,{id:socket.id,x,z,rotation:Math.atan2(Math.sin(rotation),Math.cos(rotation))});
     socket.to(roomName).emit('room-state',[...room.values()]);
