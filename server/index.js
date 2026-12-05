@@ -17,26 +17,33 @@ const httpServer = createServer(async (req,res)=>{
   if(pathname === '/map-data'){
     res.setHeader('access-control-allow-origin', allowedOrigins.includes('*') ? '*' : allowedOrigins[0]);
     res.setHeader('access-control-allow-methods','GET, OPTIONS');
-    res.setHeader('cache-control','public, max-age=3600');
+    res.setHeader('access-control-allow-headers','Content-Type');
+    res.setHeader('cache-control','no-store');
     if(req.method === 'OPTIONS'){res.writeHead(204);res.end();return;}
+    if(req.method !== 'GET'){res.writeHead(405,{'content-type':'application/json'});res.end(JSON.stringify({error:'Method not allowed'}));return;}
     if(mapCache && Date.now()-mapCacheAt < 6*60*60*1000){res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(mapCache));return;}
     const lat=23.699325, lon=90.494060, latM=111320, lonM=111320*Math.cos(lat*Math.PI/180), half=250;
     const s=lat-half/latM, n=lat+half/latM, w=lon-half/lonM, e=lon+half/lonM;
-    const query='[out:json][timeout:25];(way["highway"]('+s+','+w+','+n+','+e+');way["building"]('+s+','+w+','+n+','+e+'););out geom;';
-    let lastError='Map provider unavailable';
-    for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+    const query='[out:json][timeout:45];(way["highway"]('+s+','+w+','+n+','+e+');way["building"]('+s+','+w+','+n+','+e+'););out geom;';
+    let lastError='No Overpass provider returned valid JSON';
+    const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+    for(const endpoint of endpoints){
+      let timer;
       try{
-        const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),30000);
-        const upstream=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded;charset=UTF-8','user-agent':'AMAR-RASTA/0.3 (OpenStreetMap map viewer)'},body:'data='+encodeURIComponent(query),signal:controller.signal});
+        const controller=new AbortController();
+        timer=setTimeout(()=>controller.abort(),55000);
+        const upstream=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded;charset=UTF-8','accept':'application/json','user-agent':'AMAR-RASTA/0.4 (OpenStreetMap data client)'},body:'data='+encodeURIComponent(query),signal:controller.signal});
+        const body=await upstream.text();
         clearTimeout(timer);
-        if(!upstream.ok){lastError='Map provider returned HTTP '+upstream.status;continue;}
-        const data=await upstream.json();
-        if(!Array.isArray(data.elements))throw new Error('Invalid map response');
+        if(!upstream.ok){lastError=endpoint+' returned HTTP '+upstream.status+' '+body.slice(0,180);continue;}
+        let data;
+        try{data=JSON.parse(body);}catch{lastError=endpoint+' returned non-JSON: '+body.slice(0,180).replace(/\s+/g,' ');continue;}
+        if(!Array.isArray(data.elements)){lastError=endpoint+' returned an invalid OSM response';continue;}
         mapCache=data;mapCacheAt=Date.now();
-        res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(data));return;
-      }catch(error){lastError=String(error?.message||error);}
+        res.writeHead(200,{'content-type':'application/json','cache-control':'public, max-age=3600'});res.end(JSON.stringify(data));return;
+      }catch(error){if(timer)clearTimeout(timer);lastError=String(error?.message||error);}
     }
-    res.writeHead(502,{'content-type':'application/json'});res.end(JSON.stringify({error:lastError}));
+    res.writeHead(502,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({error:'OpenStreetMap data is temporarily unavailable',detail:lastError}));
     return;
   }
   res.writeHead(200,{'content-type':'text/plain'});
