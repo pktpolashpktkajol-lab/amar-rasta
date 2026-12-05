@@ -54,7 +54,7 @@ const osmRoads:Array<Array<{x:number,z:number}>>=[];
 async function loadOSM(){
  const half=250,s=MAP_CENTER.lat-half/LAT_M,n=MAP_CENTER.lat+half/LAT_M,w=MAP_CENTER.lon-half/LON_M,e=MAP_CENTER.lon+half/LON_M;
  const q='[out:json][timeout:35];(way["highway"]('+s+','+w+','+n+','+e+');way["building"]('+s+','+w+','+n+','+e+'););out geom;';
- let data:any=null;for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q)});if(r.ok){data=await r.json();break;}}catch(err){console.warn(err);}}
+ let data:any=null;try{const r=await fetch('https://amar-rasta.onrender.com/map-data');if(r.ok)data=await r.json();else console.warn('OSM proxy HTTP',r.status);}catch(err){console.warn('OSM proxy error',err);}
  if(!data)throw new Error('OSM unavailable');let roads=0,buildings=0;
  for(const el of data.elements||[]){if(!el.geometry)continue;const pts=el.geometry as Array<{lat:number,lon:number}>;const xy=pts.map(p=>geoToWorld(p.lat,p.lon));
  if(el.tags?.highway){osmRoads.push(xy);const widths:Record<string,number>={primary:10,secondary:8,tertiary:7,residential:5.5,service:3.5};const width=widths[el.tags.highway]||4;for(let i=1;i<xy.length;i++){const p=xy[i-1],t=xy[i],dx=t.x-p.x,dz=t.z-p.z,len=Math.hypot(dx,dz);if(len<.5)continue;const road=new THREE.Mesh(new THREE.PlaneGeometry(width,len),mat(0x3e4544,.96));road.rotation.x=-Math.PI/2;road.rotation.z=-Math.atan2(dx,dz);road.position.set((p.x+t.x)/2,.11,(p.z+t.z)/2);scene.add(road);road.receiveShadow=true;}roads++;
