@@ -49,23 +49,23 @@ const httpServer = createServer(async (req,res)=>{
       const mapUrl='https://api.openstreetmap.org/api/0.6/map?bbox='+[w,s,e,n].join(',');
       const fallback=await fetch(mapUrl,{headers:{'accept':'application/xml','user-agent':'AMAR-RASTA/0.4 (OpenStreetMap data client)'} ,signal:AbortSignal.timeout(30000)});
       const xml=await fallback.text();
-      if(fallback.ok && /<\\s*osm[\\s>]/i.test(xml)){
+      if(fallback.ok && /<\s*osm[\s>]/i.test(xml)){
         const nodes=new Map();
-        for(const m of xml.matchAll(/<node\\b([^>]*)\\/?>/g)){
-          const a=m[1],id=a.match(/\\bid="(\\d+)"/),lat=a.match(/\\blat="([^"]+)"/),lon=a.match(/\\blon="([^"]+)"/);
+        for(const m of xml.matchAll(/<node\b([^>]*)\/?>/g)){
+          const a=m[1],id=a.match(/\bid="(\d+)"/),lat=a.match(/\blat="([^"]+)"/),lon=a.match(/\blon="([^"]+)"/);
           if(id&&lat&&lon)nodes.set(id[1],{lat:Number(lat[1]),lon:Number(lon[1])});
         }
         const elements=[];
-        for(const m of xml.matchAll(/<way\\b([^>]*)>([\\s\\S]*?)<\\/way>/g)){
-          const id=m[1].match(/\\bid="(\\d+)"/);if(!id)continue;
+        for(const m of xml.matchAll(/<way\b([^>]*)>([\s\S]*?)<\/way>/g)){
+          const id=m[1].match(/\bid="(\d+)"/);if(!id)continue;
           const body=m[2],tags={};
-          for(const t of body.matchAll(/<tag\\b([^>]*)\\/?>/g)){
-            const k=t[1].match(/\\bk="([^"]*)"/),v=t[1].match(/\\bv="([^"]*)"/);
+          for(const t of body.matchAll(/<tag\b([^>]*)\/?>/g)){
+            const k=t[1].match(/\bk="([^"]*)"/),v=t[1].match(/\bv="([^"]*)"/);
             if(k&&v)tags[k[1]]=v[1].replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
           }
           if(!tags.highway&&!tags.building)continue;
           const geometry=[];
-          for(const nd of body.matchAll(/<nd\\b[^>]*\\bref="(\\d+)"[^>]*\\/?>/g)){const p=nodes.get(nd[1]);if(p)geometry.push(p);}
+          for(const nd of body.matchAll(/<nd\b[^>]*\bref="(\d+)"[^>]*\/?>/g)){const p=nodes.get(nd[1]);if(p)geometry.push(p);}
           if(geometry.length>=2)elements.push({type:'way',id:Number(id[1]),tags,geometry});
         }
         if(elements.length){
@@ -73,7 +73,7 @@ const httpServer = createServer(async (req,res)=>{
           res.writeHead(200,{'content-type':'application/json','cache-control':'public, max-age=3600'});res.end(JSON.stringify(mapCache));return;
         }
         lastError+='; OSM API XML contained no usable highway/building ways';
-      }else{lastError+='; OSM API fallback HTTP '+fallback.status+': '+xml.slice(0,120).replace(/\\s+/g,' ');}
+      }else{lastError+='; OSM API fallback HTTP '+fallback.status+': '+xml.slice(0,120).replace(/\s+/g,' ');}
     }catch(error){lastError+='; OSM API fallback: '+String(error?.message||error);}
     res.writeHead(502,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({error:'OpenStreetMap data is temporarily unavailable',detail:lastError}));
     return;
