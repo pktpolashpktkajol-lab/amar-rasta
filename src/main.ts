@@ -57,8 +57,18 @@ async function loadOSM(){
  let data:any=null;try{const r=await fetch('https://amar-rasta.onrender.com/map-data');if(r.ok)data=await r.json();else console.warn('OSM proxy HTTP',r.status);}catch(err){console.warn('OSM proxy error',err);}
  if(!data)throw new Error('OSM unavailable');let roads=0,buildings=0;
  for(const el of data.elements||[]){if(!el.geometry)continue;const pts=el.geometry as Array<{lat:number,lon:number}>;const xy=pts.map(p=>geoToWorld(p.lat,p.lon));
- if(el.tags?.highway){osmRoads.push(xy);const widths:Record<string,number>={primary:10,secondary:8,tertiary:7,residential:5.5,service:3.5};const width=widths[el.tags.highway]||4;for(let i=1;i<xy.length;i++){const p=xy[i-1],t=xy[i],dx=t.x-p.x,dz=t.z-p.z,len=Math.hypot(dx,dz);if(len<.5)continue;const road=new THREE.Mesh(new THREE.PlaneGeometry(width,len),mat(0x3e4544,.96));road.rotation.x=-Math.PI/2;road.rotation.z=-Math.atan2(dx,dz);road.position.set((p.x+t.x)/2,.11,(p.z+t.z)/2);scene.add(road);road.receiveShadow=true;}roads++;
- }else if(el.tags?.building&&xy.length>=4){const shape=new THREE.Shape();shape.moveTo(xy[0].x,-xy[0].z);for(let i=1;i<xy.length;i++)shape.lineTo(xy[i].x,-xy[i].z);shape.closePath();const levels=Number.parseInt(String(el.tags['building:levels']||'2'),10)||2;const h=Math.min(42,Math.max(4,Number.parseFloat(String(el.tags.height||''))||levels*3));const geom=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false});geom.rotateX(-Math.PI/2);const building=new THREE.Mesh(geom,mat(0xc5b69d));building.castShadow=true;scene.add(building);const xs=xy.map(p=>p.x),zs=xy.map(p=>p.z);buildingBounds.push({minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)});buildings++;}}
+ if(el.tags?.highway){osmRoads.push(xy);const widths:Record<string,number>={primary:10,secondary:8,tertiary:7,residential:5.5,service:3.5};const width=widths[el.tags.highway]||4;for(let i=1;i<xy.length;i++){const p=xy[i-1],t=xy[i],dx=t.x-p.x,dz=t.z-p.z,len=Math.hypot(dx,dz);if(len<.5)continue;const road=new THREE.Mesh(new THREE.PlaneGeometry(width,len),mat(0x3e4544,.96));road.rotation.x=-Math.PI/2;road.rotation.z=-Math.atan2(dx,dz);road.position.set((p.x+t.x)/2,.16,(p.z+t.z)/2);scene.add(road);road.receiveShadow=true;}roads++;
+ }else if(el.tags?.building&&xy.length>=4){const shape=new THREE.Shape();shape.moveTo(xy[0].x,-xy[0].z);for(let i=1;i<xy.length;i++)shape.lineTo(xy[i].x,-xy[i].z);shape.closePath();const levels=Number.parseInt(String(el.tags['building:levels']||'1'),10)||1;const rawHeight=Number.parseFloat(String(el.tags.height||''));const h=Math.min(16,Math.max(3,Number.isFinite(rawHeight)?rawHeight:levels*2.8));const geom=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false});geom.rotateX(-Math.PI/2);const building=new THREE.Mesh(geom,mat(0xc5b69d));building.castShadow=true;scene.add(building);const xs=xy.map(p=>p.x),zs=xy.map(p=>p.z);buildingBounds.push({minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)});buildings++;}}
+ if(roads){
+  let best={x:0,z:12,d:Infinity};
+  for(const path of osmRoads)for(let i=1;i<path.length;i++){
+   const a=path[i-1],b=path[i],dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;
+   const t=len2?THREE.MathUtils.clamp(((0-a.x)*dx+(12-a.z)*dz)/len2,0,1):0;
+   const x=a.x+t*dx,z=a.z+t*dz,d=x*x+(z-12)*(z-12);
+   if(d<best.d)best={x,z,d};
+  }
+  cng.position.set(best.x,0,best.z);
+ }
  const label=document.querySelector('#map-status');if(label)label.textContent='OSM · '+roads+' ROADS · '+buildings+' BUILDINGS';if(!roads)throw new Error('No mapped roads');
 }
 const mapStatus=document.createElement('div');mapStatus.id='map-status';mapStatus.className='map-credit';mapStatus.textContent='Loading OpenStreetMap…';document.body.appendChild(mapStatus);
@@ -192,8 +202,8 @@ function animate(){
  const steering=(l?1:0)-(rt?1:0);wheels[0].rotation.y=steering*.38;wheels[1].rotation.y=steering*.38;
  wheels.forEach(w=>{w.children[0].rotation.x-=speed*dt*1.8;w.children[1].rotation.x-=speed*dt*1.8;});
  speedEl.textContent=String(Math.round(Math.abs(speed)*3.6));
- const target=new THREE.Vector3(cng.position.x,3.6,cng.position.z);
- const offset=new THREE.Vector3(-Math.sin(heading)*8,5.2,Math.cos(heading)*8);
+ const target=new THREE.Vector3(cng.position.x,2.8,cng.position.z);
+ const offset=new THREE.Vector3(-Math.sin(heading)*13,8.5,Math.cos(heading)*13);
  camera.position.lerp(target.clone().add(offset),1-Math.pow(.001,dt));camera.lookAt(target);
  if(socket?.connected){sendTimer+=dt;if(sendTimer>.05){sendTimer=0;socket.emit('player-update',{x:cng.position.x,z:cng.position.z,rotation:heading});}}
  for(const item of remotePlayers.values()){item.mesh.position.lerp(item.target,Math.min(1,dt*12));item.mesh.rotation.y=THREE.MathUtils.lerp(item.mesh.rotation.y,item.rotation,Math.min(1,dt*12));}
