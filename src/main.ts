@@ -21,7 +21,7 @@ root.innerHTML = `
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa9c8c3);
 scene.fog = new THREE.Fog(0xa9c8c3, 105, 390);
-const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, .1, 800);
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 800);
 const isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.15 : 1.6));
@@ -57,7 +57,7 @@ async function loadOSM(){
  let data:any=null;try{const r=await fetch('https://amar-rasta.onrender.com/map-data');if(r.ok)data=await r.json();else console.warn('OSM proxy HTTP',r.status);}catch(err){console.warn('OSM proxy error',err);}
  if(!data)throw new Error('OSM unavailable');let roads=0,buildings=0;
  for(const el of data.elements||[]){if(!el.geometry)continue;const pts=el.geometry as Array<{lat:number,lon:number}>;const xy=pts.map(p=>geoToWorld(p.lat,p.lon));
- if(el.tags?.highway){osmRoads.push(xy);const widths:Record<string,number>={primary:10,secondary:8,tertiary:7,residential:5.5,service:3.5};const width=widths[el.tags.highway]||4;for(let i=1;i<xy.length;i++){const p=xy[i-1],t=xy[i],dx=t.x-p.x,dz=t.z-p.z,len=Math.hypot(dx,dz);if(len<.5)continue;const road=new THREE.Mesh(new THREE.PlaneGeometry(width,len),mat(0x3e4544,.96));road.rotation.x=-Math.PI/2;road.rotation.z=-Math.atan2(dx,dz);road.position.set((p.x+t.x)/2,.16,(p.z+t.z)/2);scene.add(road);road.receiveShadow=true;}roads++;
+ if(el.tags?.highway){osmRoads.push(xy);const widths:Record<string,number>={primary:10,secondary:8,tertiary:7,residential:5.5,service:3.5};const width=widths[el.tags.highway]||4;for(let i=1;i<xy.length;i++){const p=xy[i-1],t=xy[i],dx=t.x-p.x,dz=t.z-p.z,len=Math.hypot(dx,dz);if(len<.5)continue;const road=new THREE.Mesh(new THREE.PlaneGeometry(width,len),mat(0x343b3a,.98));road.rotation.x=-Math.PI/2;road.rotation.y=Math.atan2(dx,dz)+Math.PI;road.position.set((p.x+t.x)/2,.035,(p.z+t.z)/2);scene.add(road);road.receiveShadow=true;}roads++;
  }else if(el.tags?.building&&xy.length>=4){const shape=new THREE.Shape();shape.moveTo(xy[0].x,-xy[0].z);for(let i=1;i<xy.length;i++)shape.lineTo(xy[i].x,-xy[i].z);shape.closePath();const levels=Number.parseInt(String(el.tags['building:levels']||'1'),10)||1;const rawHeight=Number.parseFloat(String(el.tags.height||''));const h=Math.min(16,Math.max(3,Number.isFinite(rawHeight)?rawHeight:levels*2.8));const geom=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false});geom.rotateX(-Math.PI/2);const building=new THREE.Mesh(geom,mat(0xc5b69d));building.castShadow=true;scene.add(building);const xs=xy.map(p=>p.x),zs=xy.map(p=>p.z);buildingBounds.push({minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)});buildings++;}}
  if(roads){
   let best={x:0,z:12,d:Infinity};
@@ -75,11 +75,11 @@ const mapStatus=document.createElement('div');mapStatus.id='map-status';mapStatu
 loadOSM().catch(err=>{console.warn(err);mapStatus.textContent='OSM map data unavailable';});
 // Detailed green Bangladesh-style CNG auto-rickshaw.
 const cng=new THREE.Group(); scene.add(cng);
-const green=mat(0x078b48,.48), greenLight=mat(0x16ad5c,.48), black=mat(0x141b1b,.72), rubber=mat(0x111515), chrome=mat(0xb7c3bd,.3,.72);
+const green=mat(0x087d3e,.38), greenLight=mat(0x12a653,.38), black=mat(0x141b1b,.72), rubber=mat(0x111515), chrome=mat(0xb7c3bd,.3,.72);
 const glass= new THREE.MeshPhysicalMaterial({color:0x75b7bb,transparent:true,opacity:.48,roughness:.12,metalness:.12});
-box(cng,2.05,.72,2.9,0x078b48,0,1.03,0,green);
-box(cng,1.9,.5,1.12,0x078b48,0,1.62,-.55,greenLight);
-box(cng,1.95,.13,2.15,0x141b1b,0,2.48,-.28,black);
+box(cng,1.92,.68,2.72,0x078b48,0,1.02,0,green);
+box(cng,1.82,.48,1.08,0x078b48,0,1.58,-.55,greenLight);
+box(cng,1.88,.12,2.08,0x141b1b,0,2.42,-.28,black);
 box(cng,1.82,.12,1.65,0x16ad5c,0,2.34,-.32,greenLight);
 // Passenger cabin frame and glazing.
 for(const x of [-.91,.91]) for(const z of [-.94,.48]) box(cng,.09,1.05,.09,0x078b48,x,1.93,z,green);
