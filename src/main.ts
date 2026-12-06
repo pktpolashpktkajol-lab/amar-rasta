@@ -4,7 +4,7 @@ import './style.css';
 
 const root=document.querySelector<HTMLDivElement>('#app')!;
 root.innerHTML=`
-<header class="hud"><div class="brand"><span class="brand-mark">AR</span><div><b>AMAR RASTA</b><small>VICE CITY-INSPIRED OPEN WORLD</small></div></div><div class="top-right"><span class="online-dot"></span><span id="net-status">CITY FREE ROAM</span></div></header>
+<header class="hud"><div class="brand"><span class="brand-mark">AR</span><div><b>AMAR RASTA</b><small>REAL BANGLADESH MAP · OPEN WORLD</small></div></div><div class="top-right"><span class="online-dot"></span><span id="net-status">CITY FREE ROAM</span></div></header>
 <aside class="help"><b>DRIVE CONTROLS</b><span>W / ↑ Accelerate</span><span>S / ↓ Reverse</span><span>A / D / ← → Steer</span><span>SPACE Handbrake</span><span>H Horn</span></aside>
 <div class="mission"><small>BANGLADESH · FREE ROAM</small><b>AMAR RASTA</b><span>Explore your real neighborhood</span></div><div id="map-status" class="map-credit">LOADING OPENSTREETMAP…</div>
 <div class="speed"><strong id="speed">0</strong><small>KM/H</small></div>
@@ -36,6 +36,7 @@ const WORLD=500, CENTER_LAT=23.699325, CENTER_LON=90.494060;
 const buildingBounds:Array<{minX:number,maxX:number,minZ:number,maxZ:number}>=[];
 const roadLines:Array<Array<{x:number,z:number}>>=[];
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(WORLD,WORLD),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;scene.add(ground);
+let seed=27;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
 const roadMat=mat(0x34383b,.98),buildingMats=[0xc9b99e,0xd8cbb5,0xb9c1b7,0xd6d1c5,0xb9a98f,0xc5b9a5].map(c=>mat(c));
 function localPoint(lat:number,lon:number){return{x:(lon-CENTER_LON)*111320*Math.cos(CENTER_LAT*Math.PI/180),z:-(lat-CENTER_LAT)*111320};}
 function addMappedRoad(points:Array<{x:number,z:number}>,width:number){if(points.length<2)return;roadLines.push(points);for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.5)continue;const angle=Math.atan2(-dz,dx);const mesh=new THREE.Mesh(new THREE.PlaneGeometry(len,width),roadMat);mesh.rotation.set(-Math.PI/2,0,angle);mesh.position.set((a.x+b.x)/2,.02,(a.z+b.z)/2);mesh.receiveShadow=true;scene.add(mesh);}}
