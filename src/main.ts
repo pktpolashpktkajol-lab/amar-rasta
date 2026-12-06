@@ -6,12 +6,12 @@ const root=document.querySelector<HTMLDivElement>('#app')!;
 root.innerHTML=`
 <header class="hud"><div class="brand"><span class="brand-mark">AR</span><div><b>AMAR RASTA</b><small>VICE CITY-INSPIRED OPEN WORLD</small></div></div><div class="top-right"><span class="online-dot"></span><span id="net-status">CITY FREE ROAM</span></div></header>
 <aside class="help"><b>DRIVE CONTROLS</b><span>W / ↑ Accelerate</span><span>S / ↓ Reverse</span><span>A / D / ← → Steer</span><span>SPACE Handbrake</span><span>H Horn</span></aside>
-<div class="mission"><small>FREE ROAM</small><b>WELCOME TO NEON BAY</b><span>Explore the city. Make your own route.</span></div>
+<div class="mission"><small>BANGLADESH · FREE ROAM</small><b>AMAR RASTA</b><span>Explore your real neighborhood</span></div><div id="map-status" class="map-credit">LOADING OPENSTREETMAP…</div>
 <div class="speed"><strong id="speed">0</strong><small>KM/H</small></div>
-<div class="bottom-note">NEON BAY · OPEN WORLD · AMAR RASTA</div>
+<div class="bottom-note">BANGLADESH · 500m × 500m · OPEN WORLD</div>
 <div class="touch-controls"><div class="steer-pad"><button data-key="a">◀</button><button data-key="d">▶</button></div><div class="pedal-pad"><button data-key="w" class="accelerate">▲<small>GO</small></button><button data-key="s">▼<small>REV</small></button><button data-key=" " class="brake">BRAKE</button></div></div>
 <div class="room-pill"><span id="room-count">1</span>/10 PLAYERS</div>
-<div class="minimap-wrap"><div class="minimap-title">NEON BAY · GPS</div><canvas id="minimap" width="160" height="160"></canvas><div class="minimap-coords" id="map-coords">CITY CENTER</div></div>
+<div class="minimap-wrap"><div class="minimap-title">LOCAL MAP · GPS</div><canvas id="minimap" width="160" height="160"></canvas><div class="minimap-coords" id="map-coords">CITY CENTER</div></div>
 <button class="horn-button" id="horn">HORN</button>`;
 
 const scene=new THREE.Scene();
@@ -31,48 +31,16 @@ const mat=(color:number,roughness=.82,metalness=0)=>new THREE.MeshStandardMateri
 const asphalt=mat(0x303a46,.96),sidewalk=mat(0xb9a99a),grass=mat(0x536c58),yellow=mat(0xf6c45a),white=mat(0xe9e4d7),dark=mat(0x101820);
 function box(parent:THREE.Object3D,w:number,h:number,d:number,color:number,x:number,y:number,z:number,material?:THREE.Material){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material||mat(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
 
-// Fictional coastal city: a hand-built street grid, not copied from any real game/map.
-const WORLD=1100,ROAD=24,STEP=120;
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(WORLD,WORLD),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
-const water=new THREE.Mesh(new THREE.PlaneGeometry(330,WORLD),new THREE.MeshStandardMaterial({color:0x167d9a,roughness:.22,metalness:.18}));water.rotation.x=-Math.PI/2;water.position.set(-535,-.02,0);scene.add(water);
-const roadRects:Array<{x:number,z:number,w:number,d:number}>=[];
-function road(x:number,z:number,w:number,d:number){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),asphalt);m.rotation.x=-Math.PI/2;m.position.set(x,.012,z);m.receiveShadow=true;scene.add(m);roadRects.push({x,z,w,d});}
-for(let p=-480;p<=480;p+=STEP){road(p,0,ROAD,WORLD);road(0,p,WORLD,ROAD);}
-for(let p=-480;p<=480;p+=STEP){for(let q=-480;q<=480;q+=STEP){for(const side of [-1,1]){const stripe=new THREE.Mesh(new THREE.PlaneGeometry(.28,5),yellow);stripe.rotation.x=-Math.PI/2;stripe.position.set(p+side*4,.025,q);scene.add(stripe);}}}
-for(let p=-480;p<=480;p+=STEP){for(let q=-480;q<=480;q+=STEP){const cross=new THREE.Mesh(new THREE.PlaneGeometry(ROAD-2,1.3),white);cross.rotation.x=-Math.PI/2;cross.position.set(p,.03,q-8);scene.add(cross);}}
+// Actual OpenStreetMap neighborhood around the user's chosen Bangladesh coordinates.
+const WORLD=500, CENTER_LAT=23.699325, CENTER_LON=90.494060;
 const buildingBounds:Array<{minX:number,maxX:number,minZ:number,maxZ:number}>=[];
-const buildingMats=[0xd8a77e,0xe2c6a0,0xb7c4c5,0xe4dfd0,0xc58e7b,0x9fb9b4,0xe9c98a,0x9dacc4].map(c=>mat(c));
-function addBuilding(x:number,z:number,w:number,d:number,h:number,index:number){
- const group=new THREE.Group();group.position.set(x,0,z);scene.add(group);
- box(group,w,h,d,0,x, h/2,0,buildingMats[index%buildingMats.length]);
- // Flat rooftop and colorful facade bands.
- box(group,w+.5,.55,d+.5,0x4a5360,0,h+.25,0);
- const floors=Math.max(2,Math.floor(h/3.2));
- for(let f=0;f<floors;f++){const y=1.45+f*3.0;if(y>h-1)break;
-  for(let side of [-1,1])for(let col=-1;col<=1;col++){const win=box(group,Math.min(2.4,w*.23),1.35,.09,0x28516a,col*w*.29,y,side*(d/2+.052));win.material= new THREE.MeshStandardMaterial({color:0x315d72,roughness:.24,metalness:.35,emissive:0x102c38});}
- }
- const awning=box(group,w*.75,.35,.7,[0xf2b64e,0x29a6a0,0xe76c58][index%3],0,2.1,d/2+.35);
- buildingBounds.push({minX:x-w/2-1.3,maxX:x+w/2+1.3,minZ:z-d/2-1.3,maxZ:z+d/2+1.3});
-}
-let seed=27;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-let buildingIndex=0;
-for(let gx=-420;gx<=420;gx+=STEP){for(let gz=-420;gz<=420;gz+=STEP){
- if(Math.abs(gx)<70&&Math.abs(gz)<70)continue;
- const w=48+rand()*30,d=45+rand()*32,h=12+rand()*48;
- addBuilding(gx+(rand()-.5)*18,gz+(rand()-.5)*18,w,d,h,buildingIndex++);
- // small park courtyards in selected blocks
- if((buildingIndex%7)===0){const park=new THREE.Mesh(new THREE.PlaneGeometry(23,22),mat(0x477c56));park.rotation.x=-Math.PI/2;park.position.set(gx+24,.025,gz+24);scene.add(park);}
-}}
-function addPalm(x:number,z:number){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
- const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.24,.42,6,7),mat(0x79543b));trunk.position.y=3;g.add(trunk);
- for(let i=0;i<7;i++){const leaf=new THREE.Mesh(new THREE.ConeGeometry(.48,5,5),mat(0x2b805c));leaf.position.y=5.7;leaf.rotation.z=Math.PI/2;leaf.rotation.y=i*Math.PI*2/7;leaf.scale.set(.7,1,.45);g.add(leaf);}
-}
-for(let p=-480;p<=480;p+=40){addPalm(-ROAD/2-8,p);addPalm(ROAD/2+8,p);}
-function addStreetLight(x:number,z:number){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.13,7,8),dark);pole.position.y=3.5;g.add(pole);const arm=box(g,2.2,.12,.12,0x26313b,.9,6.8,0);arm.rotation.z=-.12;const lamp=new THREE.Mesh(new THREE.SphereGeometry(.32,10,8),new THREE.MeshBasicMaterial({color:0xffe4a0}));lamp.position.set(1.8,6.65,0);g.add(lamp);}
-for(let p=-450;p<=450;p+=120){addStreetLight(p,ROAD/2+5);addStreetLight(ROAD/2+5,p);}
-// Promenade along the coast and a long causeway.
-road(-500,0,30,WORLD);const pier=box(scene,80,1,500,0x92765c,-500,.2,0);void pier;
-
+const roadLines:Array<Array<{x:number,z:number}>>=[];
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(WORLD,WORLD),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;scene.add(ground);
+const roadMat=mat(0x34383b,.98),buildingMats=[0xc9b99e,0xd8cbb5,0xb9c1b7,0xd6d1c5,0xb9a98f,0xc5b9a5].map(c=>mat(c));
+function localPoint(lat:number,lon:number){return{x:(lon-CENTER_LON)*111320*Math.cos(CENTER_LAT*Math.PI/180),z:-(lat-CENTER_LAT)*111320};}
+function addMappedRoad(points:Array<{x:number,z:number}>,width:number){if(points.length<2)return;roadLines.push(points);for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.5)continue;const angle=Math.atan2(-dz,dx);const mesh=new THREE.Mesh(new THREE.PlaneGeometry(len,width),roadMat);mesh.rotation.set(-Math.PI/2,0,angle);mesh.position.set((a.x+b.x)/2,.02,(a.z+b.z)/2);mesh.receiveShadow=true;scene.add(mesh);}}
+function addMappedBuilding(points:Array<{x:number,z:number}>,index:number){if(points.length<4)return;const xs=points.map(p=>p.x),zs=points.map(p=>p.z),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);if(maxX-minX<2||maxZ-minZ<2)return;const shape=new THREE.Shape();shape.moveTo(points[0].x,-points[0].z);for(let i=1;i<points.length;i++)shape.lineTo(points[i].x,-points[i].z);shape.closePath();const height=5+(index%5)*1.7;const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false}),buildingMats[index%buildingMats.length]);mesh.rotation.x=-Math.PI/2;mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);buildingBounds.push({minX,maxX,minZ,maxZ});}
+async function loadRealMap(){const status=document.querySelector<HTMLElement>('#map-status');try{const response=await fetch(serverUrl+'/map-data');if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(!Array.isArray(data.elements))throw new Error(data.error||'No OSM features');let roads=0,buildings=0;for(const el of data.elements){if(!Array.isArray(el.geometry))continue;const pts=el.geometry.map((p:any)=>localPoint(Number(p.lat),Number(p.lon))).filter((p:any)=>Number.isFinite(p.x)&&Number.isFinite(p.z));if(el.tags?.highway&&pts.length>1){const h=String(el.tags.highway);const width=['primary','trunk','secondary'].includes(h)?8:['tertiary','residential','unclassified'].includes(h)?5.5:3.5;addMappedRoad(pts,width);roads++;}else if(el.tags?.building&&pts.length>=4){addMappedBuilding(pts,buildings++);}}if(status)status.textContent='OSM MAP · '+roads+' ROADS · '+buildings+' BUILDINGS';if(!roads)throw new Error('No mapped roads in selected area');}catch(err){if(status)status.textContent='OSM MAP UNAVAILABLE · '+String(err).slice(0,60);console.error(err);}}
 const cng=new THREE.Group();scene.add(cng);
 const green=mat(0x078b48,.36),green2=mat(0x15b75d,.38),rubber=mat(0x101414,.82),chrome=mat(0xb9c6c1,.25,.75);
 const glass=new THREE.MeshPhysicalMaterial({color:0x8bc9d0,transparent:true,opacity:.48,roughness:.13,metalness:.1});
@@ -84,7 +52,7 @@ for(const x of [-.91,.91])box(cng,.06,.68,1.25,0,x,1.97,-.22,glass);
 box(cng,1.45,.16,.45,0,0,1.52,.48,dark);box(cng,1.25,.22,.58,0,0,1.42,-.65,dark);
 for(const x of [-.67,.67]){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.16,12,10),mat(0xfff0bd,.2));lamp.position.set(x,1.17,1.48);cng.add(lamp);}
 function wheel(x:number,z:number){const pivot=new THREE.Group();pivot.position.set(x,.48,z);cng.add(pivot);const tire=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.22,24),rubber);tire.rotation.z=Math.PI/2;tire.castShadow=true;pivot.add(tire);const hub=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.235,16),chrome);hub.rotation.z=Math.PI/2;pivot.add(hub);return pivot;}
-const wheels=[wheel(-1.08,.94),wheel(1.08,.94),wheel(0,-1.2)];cng.position.set(0,0,12);
+const wheels=[wheel(-1.08,.94),wheel(1.08,.94),wheel(0,-1.2)];cng.position.set(0,0,0);
 
 const keys=new Set<string>();const keyDown=(k:string)=>keys.add(k),keyUp=(k:string)=>keys.delete(k);
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key))e.preventDefault();keyDown(k);});
@@ -103,9 +71,9 @@ function startEngine(){const Ctx=window.AudioContext||(window as any).webkitAudi
 function playHorn(){const Ctx=window.AudioContext||(window as any).webkitAudioContext;if(!Ctx)return;audioCtx??=new Ctx();if(audioCtx.state==='suspended')void audioCtx.resume();startEngine();const now=audioCtx.currentTime,osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type='sawtooth';osc.frequency.setValueAtTime(390,now);osc.frequency.setValueAtTime(470,now+.12);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.14,now+.025);gain.gain.setValueAtTime(.14,now+.2);gain.gain.exponentialRampToValueAtTime(.0001,now+.4);osc.connect(gain);gain.connect(audioCtx.destination);osc.start(now);osc.stop(now+.42);}
 document.querySelector('#horn')!.addEventListener('pointerdown',playHorn);addEventListener('keydown',e=>{if(e.key.toLowerCase()==='h'&&!e.repeat)playHorn();});
 function updateEngine(){if(!audioCtx||!engineOsc||!engineGain)return;engineOsc.frequency.setTargetAtTime(58+Math.abs(speed)*4,audioCtx.currentTime,.1);engineGain.gain.setTargetAtTime((keys.has('w')||keys.has('arrowup')) ? .035 : .008,audioCtx.currentTime,.15);}
-const serverUrl=((import.meta as any).env.VITE_SERVER_URL as string|undefined)||'https://amar-rasta.onrender.com';let socket:Socket|null=null;
-if(serverUrl){socket=io(serverUrl,{transports:['websocket','polling']});socket.on('connect',()=>{document.querySelector('#net-status')!.textContent='ONLINE CITY';socket!.emit('join-room','neon-bay');});socket.on('disconnect',()=>{document.querySelector('#net-status')!.textContent='CITY FREE ROAM';});socket.on('room-state',(players:Array<{id:string,x:number,z:number,rotation:number}>)=>{document.querySelector('#room-count')!.textContent=String(Math.min(10,players.length));const ids=new Set(players.map(p=>p.id));for(const [id,item] of remotePlayers)if(!ids.has(id)){scene.remove(item.mesh);remotePlayers.delete(id);}for(const p of players){if(p.id===socket!.id)continue;let item=remotePlayers.get(p.id);if(!item){const mesh=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(1.8,1.5,2.6),green);body.position.y=.9;mesh.add(body);scene.add(mesh);item={mesh,target:new THREE.Vector3(p.x,0,p.z),rotation:p.rotation};remotePlayers.set(p.id,item);}item.target.set(p.x,0,p.z);item.rotation=p.rotation;}});}
+const serverUrl=((import.meta as any).env.VITE_SERVER_URL as string|undefined)||'https://amar-rasta.onrender.com';let socket:Socket|null=null;void loadRealMap();
+if(serverUrl){socket=io(serverUrl,{transports:['websocket','polling']});socket.on('connect',()=>{document.querySelector('#net-status')!.textContent='ONLINE CITY';socket!.emit('join-room','amar-rasta-bangladesh');});socket.on('disconnect',()=>{document.querySelector('#net-status')!.textContent='CITY FREE ROAM';});socket.on('room-state',(players:Array<{id:string,x:number,z:number,rotation:number}>)=>{document.querySelector('#room-count')!.textContent=String(Math.min(10,players.length));const ids=new Set(players.map(p=>p.id));for(const [id,item] of remotePlayers)if(!ids.has(id)){scene.remove(item.mesh);remotePlayers.delete(id);}for(const p of players){if(p.id===socket!.id)continue;let item=remotePlayers.get(p.id);if(!item){const mesh=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(1.8,1.5,2.6),green);body.position.y=.9;mesh.add(body);scene.add(mesh);item={mesh,target:new THREE.Vector3(p.x,0,p.z),rotation:p.rotation};remotePlayers.set(p.id,item);}item.target.set(p.x,0,p.z);item.rotation=p.rotation;}});}
 const mini=document.querySelector<HTMLCanvasElement>('#minimap')!,ctx=mini.getContext('2d')!;
-function drawMinimap(){const w=mini.width,h=mini.height,s=w/WORLD;ctx.fillStyle='#173c3b';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#b9b6a6';ctx.lineWidth=5;for(let p=-480;p<=480;p+=STEP){const v=w/2+p*s;ctx.beginPath();ctx.moveTo(v,0);ctx.lineTo(v,h);ctx.moveTo(0,v);ctx.lineTo(w,v);ctx.stroke();}ctx.save();ctx.translate(w/2+cng.position.x*s,h/2+cng.position.z*s);ctx.rotate(-heading);ctx.fillStyle='#5af2a1';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(7,8);ctx.lineTo(-7,8);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();for(const p of remotePlayers.values()){ctx.fillStyle='#ffc45c';ctx.beginPath();ctx.arc(w/2+p.target.x*s,h/2+p.target.z*s,3,0,Math.PI*2);ctx.fill();}document.querySelector('#map-coords')!.textContent='X '+Math.round(cng.position.x)+' · Z '+Math.round(cng.position.z);}
+function drawMinimap(){const w=mini.width,h=mini.height,s=w/WORLD;ctx.fillStyle='#173c3b';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#c9c2aa';ctx.lineCap='round';for(const line of roadLines){ctx.lineWidth=2;ctx.beginPath();line.forEach((p,i)=>{const x=w/2+p.x*s,y=h/2+p.z*s;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();}ctx.save();ctx.translate(w/2+cng.position.x*s,h/2+cng.position.z*s);ctx.rotate(-heading);ctx.fillStyle='#5af2a1';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(7,8);ctx.lineTo(-7,8);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();for(const p of remotePlayers.values()){ctx.fillStyle='#ffc45c';ctx.beginPath();ctx.arc(w/2+p.target.x*s,h/2+p.target.z*s,3,0,Math.PI*2);ctx.fill();}document.querySelector('#map-coords')!.textContent='X '+Math.round(cng.position.x)+' · Z '+Math.round(cng.position.z);}
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);const f=keys.has('w')||keys.has('arrowup'),r=keys.has('s')||keys.has('arrowdown'),l=keys.has('a')||keys.has('arrowleft'),rt=keys.has('d')||keys.has('arrowright');if(f)speed=Math.min(speed+10*dt,34);else if(r)speed=Math.max(speed-14*dt,-8);else speed*=Math.pow(.994,dt*60);if(keys.has(' '))speed*=Math.pow(.72,dt*60);if(Math.abs(speed)>.2)heading+=((l?1:0)-(rt?1:0))*Math.sign(speed)*1.45*dt*Math.min(1,Math.abs(speed)/4);cng.rotation.y=heading;const ox=cng.position.x,oz=cng.position.z;cng.position.x-=Math.sin(heading)*speed*dt;cng.position.z-=Math.cos(heading)*speed*dt;cng.position.x=THREE.MathUtils.clamp(cng.position.x,-WORLD/2+12,WORLD/2-12);cng.position.z=THREE.MathUtils.clamp(cng.position.z,-WORLD/2+12,WORLD/2-12);for(const b of buildingBounds)if(cng.position.x>b.minX-1&&cng.position.x<b.maxX+1&&cng.position.z>b.minZ-1&&cng.position.z<b.maxZ+1){cng.position.set(ox,0,oz);speed=0;break;}for(const car of traffic){car.mesh.position[car.axis]+=car.dir*car.speed*dt;if(Math.abs(car.mesh.position[car.axis])>490)car.dir*=-1;if(Math.abs(cng.position.x-car.mesh.position.x)<2.2&&Math.abs(cng.position.z-car.mesh.position.z)<3){cng.position.set(ox,0,oz);speed=0;}}for(const p of walkers){p.phase+=dt*.7;p.mesh.position.x=p.x+Math.sin(p.phase)*.8;p.mesh.position.z=p.z+Math.cos(p.phase)*.8;if(Math.hypot(cng.position.x-p.mesh.position.x,cng.position.z-p.mesh.position.z)<1.25){cng.position.set(ox,0,oz);speed=0;}}if(audioCtx&&engineOsc&&engineGain)updateEngine();const steer=(l?1:0)-(rt?1:0);wheels[0].rotation.y=steer*.38;wheels[1].rotation.y=steer*.38;wheels.forEach(w=>{w.children[0].rotation.x-=speed*dt*1.8;w.children[1].rotation.x-=speed*dt*1.8;});speedEl.textContent=String(Math.round(Math.abs(speed)*3.6));const target=new THREE.Vector3(cng.position.x,2.8,cng.position.z),offset=new THREE.Vector3(-Math.sin(heading)*15,9.5,Math.cos(heading)*15);camera.position.lerp(target.clone().add(offset),1-Math.pow(.001,dt));camera.lookAt(target);if(socket?.connected){sendTimer+=dt;if(sendTimer>.05){sendTimer=0;socket.emit('player-update',{x:cng.position.x,z:cng.position.z,rotation:heading});}}for(const p of remotePlayers.values()){p.mesh.position.lerp(p.target,Math.min(1,dt*12));p.mesh.rotation.y=THREE.MathUtils.lerp(p.mesh.rotation.y,p.rotation,Math.min(1,dt*12));}drawMinimap();renderer.render(scene,camera);}
 animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
