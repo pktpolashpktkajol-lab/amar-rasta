@@ -16,3 +16,14 @@
 @media(max-width:700px){.minimap-wrap{top:10px;right:10px;width:88px;padding:4px}.minimap-title{font-size:8px;padding-bottom:3px}.minimap-coords{font-size:7px}.horn-button{right:104px;bottom:112px;width:55px;height:42px}}
 
 #minimap{aspect-ratio:1;border-radius:7px}.map-credit{position:fixed;z-index:5;left:12px;top:12px;padding:4px 8px;background:#071716c9;color:#d7e7df;font-size:10px;border-radius:6px;pointer-events:none}
+
+/* Neon Bay open-world HUD */
+body{background:#f0a77e}
+.mission{position:fixed;z-index:3;left:25px;bottom:65px;display:grid;gap:3px;padding:12px 16px;border-left:3px solid #ffca66;background:linear-gradient(90deg,#14262bd9,transparent);color:#fff;text-shadow:0 2px 8px #0008;pointer-events:none}
+.mission small{font-size:10px;letter-spacing:2px;color:#ffcf78}
+.mission b{font-size:20px;letter-spacing:1.5px}
+.mission span{font:11px 'Hind Siliguri',sans-serif;color:#e8e3d9}
+.minimap-wrap{background:#102d35e8;border-color:#f7d7a866}
+.minimap-title{color:#ffcf78}
+.map-credit{display:none}
+@media(max-width:700px){.mission{left:12px;bottom:52px;padding:8px 10px}.mission b{font-size:15px}.mission span{font-size:9px}.mission small{font-size:8px}}
