@@ -71,7 +71,7 @@ const head=new THREE.Mesh(new THREE.SphereGeometry(.23,16,12),skin);head.positio
 const hair=new THREE.Mesh(new THREE.SphereGeometry(.235,14,8,0,Math.PI*2,0,Math.PI*.48),dark);hair.position.y=1.91;pedestrian.add(hair);
 const limbs:THREE.Group[]=[];
 for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.43,1.38,0);const am=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,3,8),shirt);am.position.y=-.28;arm.add(am);pedestrian.add(arm);limbs.push(arm);const leg=new THREE.Group();leg.position.set(side*.17,.72,0);const lm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.48,3,8),trousers);lm.position.y=-.28;leg.add(lm);const foot=new THREE.Mesh(new THREE.BoxGeometry(.23,.13,.38),shoe);foot.position.set(0,-.58,.09);leg.add(foot);pedestrian.add(leg);limbs.push(leg);}
-let inVehicle=true,walkHeading=0,walkSpeed=0,walkPhase=0;
+let inVehicle=false,walkHeading=0,walkSpeed=0,walkPhase=0;
 const vehicleButton=document.querySelector<HTMLButtonElement>('#vehicle-action')!;
 function toggleVehicle(){if(inVehicle){if(Math.hypot(pedestrian.position.x-playerCar.position.x,pedestrian.position.z-playerCar.position.z)<.1)pedestrian.position.set(playerCar.position.x+Math.cos(heading)*3,0,playerCar.position.z-Math.sin(heading)*3);else pedestrian.position.set(playerCar.position.x+Math.cos(heading)*3,0,playerCar.position.z-Math.sin(heading)*3);pedestrian.visible=true;inVehicle=false;walkHeading=heading;speed=0;vehicleButton.textContent='ENTER CAR · E';}else if(Math.hypot(pedestrian.position.x-playerCar.position.x,pedestrian.position.z-playerCar.position.z)<5){inVehicle=true;pedestrian.visible=false;playerCar.visible=true;heading=walkHeading;speed=0;vehicleButton.textContent='EXIT CAR · E';}}
 vehicleButton.addEventListener('click',toggleVehicle);
