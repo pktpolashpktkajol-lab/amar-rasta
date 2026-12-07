@@ -27,3 +27,6 @@ body{background:#f0a77e}
 .minimap-title{color:#ffcf78}
 .map-credit{display:none}
 @media(max-width:700px){.mission{left:12px;bottom:52px;padding:8px 10px}.mission b{font-size:15px}.mission span{font-size:9px}.mission small{font-size:8px}}
+
+.vehicle-button{position:fixed;z-index:7;right:202px;bottom:92px;min-width:132px;padding:12px 16px;border:1px solid #ffffff75;border-radius:12px;background:#0b7548e8;color:#fff;font:700 13px 'Barlow Condensed',sans-serif;letter-spacing:1px;box-shadow:0 5px 18px #0005;cursor:pointer}.vehicle-button:active{transform:scale(.96)}
+@media(max-width:700px){.vehicle-button{right:12px;bottom:168px;min-width:118px;padding:10px 12px;font-size:11px}.help span:last-child{display:none}}
